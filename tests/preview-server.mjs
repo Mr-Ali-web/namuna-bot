@@ -70,6 +70,28 @@ let broadcasts = [{
   finishedAt: new Date(now - 3 * HOUR + 90000).toISOString(),
 }];
 
+let nextOrderId = 1;
+const orderSamples = [
+  { text: "Menga do'kon uchun bot kerak: mahsulotlar katalogi, savatcha va Click orqali to'lov bo'lsin.", status: 'new', price: 0, isPaid: false, resultText: null },
+  { text: 'Kafe uchun menyu va buyurtma qabul qiladigan bot kerak.', status: 'in_review', price: 0, isPaid: false, resultText: null },
+  { text: "Frilanserlar uchun portfoliosi va buyurtma formasi bo'lgan bir sahifali sayt kerak.", status: 'ready', price: 350000, isPaid: false, resultText: 'Namuna: https://demo.example/portfolio' },
+  { text: "Kurs markazi uchun ro'yxatdan o'tish boti kerak.", status: 'published', price: 500000, isPaid: true, resultText: 'Ishga tushdi: @kurs_demo_bot' },
+  { text: 'Oddiy sayt kerak edi.', status: 'rejected', price: 0, isPaid: false, resultText: "So'rov yetarli emas, aniqlashtirib qayta yozing." },
+];
+const orders = orderSamples.map((o, i) => {
+  const u = users[(i * 3) % 9];
+  return {
+    id: nextOrderId++,
+    tgId: u.tgId,
+    firstName: u.firstName,
+    lastName: u.lastName,
+    username: u.username,
+    ...o,
+    createdAt: new Date(now - (i * 3 + 1) * HOUR).toISOString(),
+    updatedAt: new Date(now - i * 3 * HOUR).toISOString(),
+  };
+});
+
 const unreadTotal = () => messages.filter((m) => !m.isRead).length;
 const activeUsers = () => users.filter((u) => !u.isBlocked).length;
 
@@ -84,6 +106,7 @@ function stats() {
       blocked: users.filter((u) => u.isBlocked).length,
     },
     messages: { total: messages.length, unread: unreadTotal() },
+    orders: { total: orders.length, new: orders.filter((o) => o.status === 'new').length },
     broadcast: last,
     generatedAt: new Date().toISOString(),
   };
@@ -115,6 +138,18 @@ function listMessages({ beforeId = 0, onlyUnread = false, limit = 30 }) {
   };
 }
 
+function listOrders({ beforeId = 0, status = null, limit = 30 }) {
+  let rows = [...orders].sort((a, b) => b.id - a.id);
+  if (beforeId) rows = rows.filter((o) => o.id < beforeId);
+  if (status) rows = rows.filter((o) => o.status === status);
+  const lim = Math.min(Math.max(limit, 1), 50);
+  return {
+    orders: rows.slice(0, lim),
+    newTotal: orders.filter((o) => o.status === 'new').length,
+    hasMore: rows.length > lim,
+  };
+}
+
 class MockError extends Error {
   constructor(description, code) { super(description); this.description = description; this.code = code; }
 }
@@ -128,6 +163,18 @@ const endpoints = {
     if (!msg) throw new MockError('Xabar topilmadi.', 'NOT_FOUND');
     msg.isRead = isRead !== false;
     return { ok: true, id: msg.id, isRead: msg.isRead, unreadTotal: unreadTotal() };
+  },
+  adminOrders: (input) => listOrders(input ?? {}),
+  adminOrderUpdate: (input) => {
+    const o = orders.find((x) => x.id === Number(input?.id));
+    if (!o) throw new MockError('Buyurtma topilmadi.', 'NOT_FOUND');
+    const prev = o.status;
+    if (input.status !== undefined) o.status = input.status;
+    if (input.price !== undefined) o.price = Number(input.price);
+    if (input.isPaid !== undefined) o.isPaid = !!input.isPaid;
+    if (input.resultText !== undefined) o.resultText = String(input.resultText).trim() || null;
+    o.updatedAt = new Date().toISOString();
+    return { order: { ...o }, notified: o.status !== prev };
   },
   adminBroadcast: ({ text }) => {
     const clean = String(text ?? '').trim();

@@ -2,7 +2,7 @@ import { BOT_NAME } from './config.js';
 import { esc, displayDate, fullName } from './format.js';
 
 export function welcome(name) {
-  return `Assalomu alaykum, <b>${esc(name)}</b>! 👋\n\nMen <b>${esc(BOT_NAME)}</b>man — namuna bot.\n\nMenga savolingiz yoki taklifingizni yozib yuboring — xabaringiz adminga yetib boradi.`;
+  return `Assalomu alaykum, <b>${esc(name)}</b>! 👋\n\nMen <b>${esc(BOT_NAME)}</b>man.\n\nSizga <b>bot yoki sayt</b> kerak bo'lsa — nima ishlashi kerakligini bir xabarda yozib yuboring. Buyurtmangiz adminga tushadi, admin ko'rib chiqib tayyorlaydi va narxini aytadi.`;
 }
 
 export function help(isAdmin) {
@@ -13,7 +13,7 @@ export function help(isAdmin) {
     '/help — yordam',
     '/profil — profilingiz',
     '',
-    "Savol yoki taklifni shunchaki matn qilib yozing — admin panelidagi xabarlar bo'limiga tushadi.",
+    "Bot yoki sayt kerak bo'lsa — shunchaki nima ishlashi kerakligini yozing. Buyurtma admin panelidagi \"Buyurtmalar\" bo'limiga tushadi.",
   ];
   if (isAdmin) {
     lines.push(
@@ -39,6 +39,10 @@ export function profile(user) {
     `Ro'yxatdan o'tgan: ${displayDate(user.joinedAt) || '—'}`,
     `Yuborilgan xabarlar: ${user.msgCount ?? 0}`,
   ].join('\n');
+}
+
+export function orderAccepted(id) {
+  return `✅ Buyurtmangiz #${id} qabul qilindi va adminga yuborildi.\n\nAdmin uni ko'rib chiqib, narxini va holatini shu chatga yozadi.`;
 }
 
 export const feedbackSaved =

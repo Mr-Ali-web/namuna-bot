@@ -28,6 +28,8 @@ const adminUsers = (await import(mod('tgcloud/endpoints/adminUsers.js'))).defaul
 const adminMessages = (await import(mod('tgcloud/endpoints/adminMessages.js'))).default;
 const adminMessageUpdate = (await import(mod('tgcloud/endpoints/adminMessageUpdate.js'))).default;
 const adminBroadcast = (await import(mod('tgcloud/endpoints/adminBroadcast.js'))).default;
+const adminOrders = (await import(mod('tgcloud/endpoints/adminOrders.js'))).default;
+const adminOrderUpdate = (await import(mod('tgcloud/endpoints/adminOrderUpdate.js'))).default;
 
 const adminCtx = { initData: { user: { id: ADMIN_ID } } };
 const userCtx = (id) => ({ initData: { user: { id } } });
@@ -151,22 +153,38 @@ await test('/profil foydalanuvchi ma\'lumotlarini qaytaradi', async () => {
   assert.match(text, /<code>105<\/code>/);
 });
 
-await test('oddiy matn xabar sifatida saqlanadi', async () => {
+await test('oddiy matn buyurtma sifatida saqlanadi va adminga yuboriladi', async () => {
   fresh();
   const calls = collector();
   const from = await register(106);
   calls.length = 0;
-  await messageHandler(msgOf(from, 'Salom, savolim bor'));
+  await messageHandler(msgOf(from, 'Menga do\'kon uchun bot kerak'));
   const sent = replies(calls);
-  assert.equal(sent.length, 1);
-  assert.match(sent[0].text, /qabul qilindi/);
+  assert.equal(sent.length, 2);
+  const toUser = sent.find((s) => s.chat_id === 106);
+  const toAdmin = sent.find((s) => s.chat_id === ADMIN_ID);
+  assert.ok(toUser, 'foydalanuvchiga javob yuborilishi kerak');
+  assert.ok(toAdmin, 'adminga xabar yuborilishi kerak');
+  assert.match(toUser.text, /qabul qilindi/);
+  assert.match(toUser.text, /#1/);
+  assert.match(toAdmin.text, /Yangi buyurtma #1/);
+  assert.ok(toAdmin.text.includes('do\'kon uchun bot kerak'));
+
   const rows = await dbStub.select().from(schema.messages).all();
   assert.equal(rows.length, 1);
   assert.equal(rows[0].userId, 106);
-  assert.equal(rows[0].text, 'Salom, savolim bor');
+  assert.equal(rows[0].text, 'Menga do\'kon uchun bot kerak');
   assert.equal(rows[0].isRead, false);
   const user = await dbStub.select().from(schema.users).where(eq(schema.users.tgId, 106)).get();
   assert.equal(user.msgCount, 1);
+
+  const orders = await dbStub.select().from(schema.orders).all();
+  assert.equal(orders.length, 1);
+  assert.equal(orders[0].userId, 106);
+  assert.equal(orders[0].status, 'new');
+  assert.equal(orders[0].text, 'Menga do\'kon uchun bot kerak');
+  assert.equal(orders[0].price, 0);
+  assert.equal(orders[0].isPaid, false);
 });
 
 // kichik yordamchi — test ichida operator import qilmaslik uchun
@@ -325,6 +343,8 @@ await test('endpointlar admin bo\'lmagan chaqiruvni FORBIDDEN bilan rad etadi', 
     [adminMessages, {}],
     [adminMessageUpdate, { id: 1, isRead: true }],
     [adminBroadcast, { text: 'x' }],
+    [adminOrders, {}],
+    [adminOrderUpdate, { id: 1, status: 'ready' }],
   ];
   for (const [fn, input] of calls) {
     for (const ctx of [userCtx(101), {}, { initData: {} }]) {
@@ -352,6 +372,8 @@ await test('adminStats to\'g\'ri hisoblaydi', async () => {
   assert.equal(stats.users.blocked, 1);
   assert.equal(stats.messages.total, 2);
   assert.equal(stats.messages.unread, 2);
+  assert.equal(stats.orders.total, 2);
+  assert.equal(stats.orders.new, 2);
   assert.equal(stats.broadcast, null);
   assert.ok(!Number.isNaN(Date.parse(stats.generatedAt)));
 });
@@ -438,6 +460,84 @@ await test('adminMessages: ro\'yxat, filtr, userId va yuboruvchi ma\'lumotlari',
     () => adminMessageUpdate({ id: 'abc' }, adminCtx),
     (e) => e instanceof sdk.EndpointError && e.parameters?.code === 'BAD_ID',
   );
+});
+
+await test('adminOrders: ro\'yxat, filtr, sahifalash va yangi buyurtmalar soni', async () => {
+  fresh();
+  collector();
+  const a = await register(501, { first_name: 'Ali', username: 'ali' });
+  const b = await register(502, { first_name: 'Bek' });
+  await messageHandler(msgOf(a, 'sayt kerak'));
+  await messageHandler(msgOf(b, 'bot kerak'));
+  await messageHandler(msgOf(a, 'yana bitta bot'));
+
+  const all = await adminOrders({}, adminCtx);
+  assert.equal(all.orders.length, 3);
+  assert.equal(all.hasMore, false);
+  assert.equal(all.newTotal, 3);
+  assert.equal(all.orders[0].text, 'yana bitta bot');
+  assert.equal(all.orders[0].username, 'ali');
+  assert.equal(all.orders[0].firstName, 'Ali');
+  assert.ok(!Number.isNaN(Date.parse(all.orders[0].createdAt)));
+
+  const updated = await adminOrderUpdate({ id: all.orders[0].id, status: 'in_review' }, adminCtx);
+  assert.equal(updated.order.status, 'in_review');
+  const afterUpdate = await adminOrders({}, adminCtx);
+  assert.equal(afterUpdate.newTotal, 2);
+
+  const onlyNew = await adminOrders({ status: 'new' }, adminCtx);
+  assert.equal(onlyNew.orders.length, 2);
+  assert.ok(onlyNew.orders.every((o) => o.status === 'new'));
+
+  const page1 = await adminOrders({ limit: 2 }, adminCtx);
+  assert.equal(page1.orders.length, 2);
+  assert.equal(page1.hasMore, true);
+  const page2 = await adminOrders({ limit: 2, beforeId: page1.orders[1].id }, adminCtx);
+  assert.equal(page2.orders.length, 1);
+  assert.equal(page2.hasMore, false);
+  assert.equal(new Set([...page1.orders, ...page2.orders].map((o) => o.id)).size, 3);
+});
+
+await test('adminOrderUpdate: narx, to\'lov, natija va foydalanuvchiga xabar', async () => {
+  fresh();
+  const calls = collector();
+  const from = await register(511, { first_name: 'Dilnoza' });
+  await messageHandler(msgOf(from, 'menga onlayn do\'kon kerak'));
+  const [order] = (await adminOrders({}, adminCtx)).orders;
+  calls.length = 0;
+
+  await assert.rejects(() => adminOrderUpdate({ id: 9999, status: 'ready' }, adminCtx), (e) => e instanceof sdk.EndpointError && e.parameters?.code === 'NOT_FOUND');
+  await assert.rejects(() => adminOrderUpdate({ id: 'abc' }, adminCtx), (e) => e instanceof sdk.EndpointError && e.parameters?.code === 'INVALID_ID');
+  await assert.rejects(() => adminOrderUpdate({ id: order.id, status: 'boshqa' }, adminCtx), (e) => e instanceof sdk.EndpointError && e.parameters?.code === 'INVALID_STATUS');
+  await assert.rejects(() => adminOrderUpdate({ id: order.id, price: -1 }, adminCtx), (e) => e instanceof sdk.EndpointError && e.parameters?.code === 'INVALID_PRICE');
+  await assert.rejects(() => adminOrderUpdate({ id: order.id, price: 10.5 }, adminCtx), (e) => e instanceof sdk.EndpointError && e.parameters?.code === 'INVALID_PRICE');
+  await assert.rejects(() => adminOrderUpdate({ id: order.id, resultText: 'x'.repeat(2001) }, adminCtx), (e) => e instanceof sdk.EndpointError && e.parameters?.code === 'RESULT_TOO_LONG');
+  assert.equal(calls.length, 0, 'noto\'g\'ri kiritishlarda xabar ketmaydi');
+
+  const ready = await adminOrderUpdate({ id: order.id, status: 'ready', price: 250000, resultText: 'Tayyor: t.me/demo_bot' }, adminCtx);
+  assert.equal(ready.notified, true);
+  assert.equal(ready.order.status, 'ready');
+  assert.equal(ready.order.price, 250000);
+  assert.equal(ready.order.resultText, 'Tayyor: t.me/demo_bot');
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].params.chat_id, 511);
+  assert.match(calls[0].params.text, /250 000 so'm/);
+  assert.match(calls[0].params.text, /t\.me\/demo_bot/);
+
+  const same = await adminOrderUpdate({ id: order.id, status: 'ready', isPaid: true }, adminCtx);
+  assert.equal(same.notified, false, 'holat o\'zgarmasa foydalanuvchiga xabar ketmaydi');
+  assert.equal(same.order.isPaid, true);
+  assert.equal(calls.length, 1);
+
+  const published = await adminOrderUpdate({ id: order.id, status: 'published' }, adminCtx);
+  assert.equal(published.notified, true);
+  assert.equal(calls.length, 2);
+  assert.match(calls[1].params.text, /ishga tushdi/);
+
+  const rejected = await adminOrderUpdate({ id: order.id, status: 'rejected', resultText: 'Narx kelishilmadi' }, adminCtx);
+  assert.equal(rejected.notified, true);
+  assert.match(calls[2].params.text, /rad etildi/);
+  assert.match(calls[2].params.text, /Narx kelishilmadi/);
 });
 
 await test('adminBroadcast: bo\'sh/uzun matn rad etiladi, navbat xatosi statusni failed qiladi', async () => {
@@ -620,6 +720,24 @@ await test('initData: imzo tekshiruvi va TMA sarlavhasi', async () => {
   assert.equal(initDataMod.extractInitData({ authorization: `TMA ${b64}` }), raw);
   assert.equal(initDataMod.extractInitData({ 'x-telegram-init-data': raw }), raw);
   assert.equal(initDataMod.extractInitData({}), null);
+});
+
+await test('sdk/db wrapper default eksportni saqlaydi', async () => {
+  const wrapper = await import(mod('server/sdk-package/db.js'));
+  assert.equal(typeof wrapper.default, 'object');
+  assert.equal(wrapper.default, wrapper.db);
+  assert.equal(typeof wrapper.default.select, 'function');
+  assert.equal(typeof wrapper.sql, 'function');
+});
+
+await test('hujjatdagi import db, { sql } from sdk/db ishlaydi', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const out = execFileSync(
+    process.execPath,
+    ['--input-type=module', '-e', "import db, { sql, table, eq } from 'sdk/db'; console.log(typeof db.select, typeof sql, typeof table, typeof eq)"],
+    { cwd: root, encoding: 'utf8' },
+  );
+  assert.equal(out.trim(), 'function function function function');
 });
 
 console.log(`\n${passed} passed, ${failures.length} failed`);

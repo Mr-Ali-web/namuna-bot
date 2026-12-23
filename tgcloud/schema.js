@@ -28,6 +28,24 @@ export const messages = table('messages', {
   createdIdx: index('idx_messages_created').on(t.createdAt),
 }));
 
+// Buyurtmalar: foydalanuvchi so'ragan bot yoki sayt.
+// Holati: 'new' -> 'in_review' -> 'ready' -> 'published' | 'rejected'.
+export const orders = table('orders', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  userId: integer('user_id').notNull(),
+  text: text('text').notNull(),
+  status: text('status').notNull().default('new'),
+  price: integer('price').notNull().default(0),
+  isPaid: boolean('is_paid').notNull().default(false),
+  resultText: text('result_text'),
+  createdAt: integer('created_at', { mode: 'timestamp' }).notNull().default(sql`(unixepoch())`),
+  updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull().default(sql`(unixepoch())`),
+}, (t) => ({
+  userIdx: index('idx_orders_user').on(t.userId),
+  statusIdx: index('idx_orders_status').on(t.status),
+  createdIdx: index('idx_orders_created').on(t.createdAt),
+}));
+
 // Ommaviy xabarlar: holati 'queued' -> 'sending' -> 'done' | 'failed'.
 export const broadcasts = table('broadcasts', {
   id: integer('id').primaryKey({ autoIncrement: true }),

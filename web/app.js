@@ -18,6 +18,15 @@ const ICONS = {
   activity: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
   block: '<circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/>',
   message: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+  clipboard: '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6"/><path d="M9 16h4"/>',
+};
+
+const ORDER_STATUS = {
+  new: ['warn', 'Yangi'],
+  in_review: ['', "Ko'rib chiqilmoqda"],
+  ready: ['', 'Tayyor'],
+  published: ['ok', 'Ishga tushdi'],
+  rejected: ['danger', 'Rad etildi'],
 };
 
 function icon(name, extra = 'icon', strokeWidth = 2) {
@@ -188,11 +197,13 @@ const state = {
   statsError: null,
   updatedAt: null,
   unread: 0,
+  newOrders: 0,
   refreshing: false,
   forbidden: null,
   bootError: null,
   users: { items: [], hasMore: false, search: '', loading: false, loaded: false, error: null, loadingMore: false },
   messages: { items: [], hasMore: false, onlyUnread: false, loading: false, loaded: false, error: null, loadingMore: false, pending: new Set() },
+  orders: { items: [], hasMore: false, loading: false, loaded: false, error: null, loadingMore: false, pending: new Set(), drafts: new Map() },
   send: { text: '', sending: false, error: null },
 };
 
@@ -256,6 +267,7 @@ const TABS = [
   { id: 'stats', label: 'Umumiy', icon: 'grid' },
   { id: 'users', label: 'Foydalanuvchilar', icon: 'users' },
   { id: 'messages', label: 'Xabarlar', icon: 'inbox' },
+  { id: 'orders', label: 'Buyurtmalar', icon: 'clipboard' },
   { id: 'send', label: 'Xabar yuborish', icon: 'megaphone' },
 ];
 
@@ -266,6 +278,9 @@ function renderNav() {
     const children = [icon(tab.icon, 'icon'), h('span', { text: tab.label })];
     if (tab.id === 'messages' && state.unread > 0) {
       children.push(h('span', { class: 'nav-count', text: state.unread > 99 ? '99+' : String(state.unread), 'aria-label': `${state.unread} ta yangi xabar` }));
+    }
+    if (tab.id === 'orders' && state.newOrders > 0) {
+      children.push(h('span', { class: 'nav-count', text: state.newOrders > 99 ? '99+' : String(state.newOrders), 'aria-label': `${state.newOrders} ta yangi buyurtma` }));
     }
     return h('button', {
       class: 'nav-item', type: 'button', role: 'tab', 'aria-selected': selected ? 'true' : 'false',
@@ -282,6 +297,7 @@ function openTab(tabId) {
   renderView();
   if (tabId === 'users' && !state.users.loaded && !state.users.loading) loadUsers({ reset: true });
   if (tabId === 'messages' && !state.messages.loaded && !state.messages.loading) loadMessages({ reset: true });
+  if (tabId === 'orders' && !state.orders.loaded && !state.orders.loading) loadOrders({ reset: true });
   if (tabId === 'stats' && !state.stats && !state.statsLoading) loadStats();
 }
 
@@ -299,6 +315,7 @@ async function refreshAll() {
   const jobs = [loadStats()];
   if (state.users.loaded) jobs.push(loadUsers({ reset: true }));
   if (state.messages.loaded) jobs.push(loadMessages({ reset: true }));
+  if (state.orders.loaded) jobs.push(loadOrders({ reset: true }));
   await Promise.all(jobs);
   state.refreshing = false;
   updateRefreshBtn();
@@ -318,6 +335,7 @@ async function loadStats() {
     state.statsError = null;
     state.updatedAt = data.generatedAt ?? null;
     state.unread = data.messages?.unread ?? 0;
+    state.newOrders = data.orders?.new ?? 0;
   } catch (err) {
     const info = errorInfo(err);
     if (info.forbidden) {
@@ -403,11 +421,47 @@ async function loadMessages({ reset = false } = {}) {
   }
 }
 
+async function loadOrders({ reset = false } = {}) {
+  const m = state.orders;
+  if (m.loading || m.loadingMore) return;
+  const beforeId = reset || !m.items.length ? 0 : m.items[m.items.length - 1].id;
+  if (reset) {
+    m.loading = true;
+    m.error = null;
+  } else {
+    m.loadingMore = true;
+  }
+  if (refs.ordersList) renderOrdersList();
+  try {
+    const data = await callEndpoint('adminOrders', { beforeId, limit: MESSAGES_PAGE });
+    const incoming = Array.isArray(data?.orders) ? data.orders : [];
+    m.items = reset ? incoming : [...m.items, ...incoming];
+    m.hasMore = !!data?.hasMore;
+    m.loaded = true;
+    m.error = null;
+    if (typeof data?.newTotal === 'number') {
+      state.newOrders = data.newTotal;
+      if (state.stats?.orders) state.stats.orders.new = data.newTotal;
+    }
+  } catch (err) {
+    const info = errorInfo(err);
+    if (info.forbidden) state.forbidden = info.desc || "Bu bo'lim faqat admin uchun.";
+    else if (reset || !m.items.length) m.error = humanError(err);
+    else showToast(humanError(err));
+  } finally {
+    m.loading = false;
+    m.loadingMore = false;
+    renderNav();
+    if (state.forbidden) renderView();
+    else if (refs.ordersList) renderOrdersList();
+  }
+}
+
 /* ---------- View router ---------- */
 function renderView() {
   if (!refs.view) return;
   for (const key of Object.keys(refs)) {
-    if (['usersList', 'usersInput', 'usersCount', 'messagesList', 'chips', 'sendTextarea', 'sendCounter', 'sendBtn', 'sendError', 'sendHint'].includes(key)) {
+    if (['usersList', 'usersInput', 'usersCount', 'messagesList', 'ordersList', 'chips', 'sendTextarea', 'sendCounter', 'sendBtn', 'sendError', 'sendHint'].includes(key)) {
       delete refs[key];
     }
   }
@@ -428,6 +482,7 @@ function renderView() {
   if (state.tab === 'stats') refs.view.append(statsView());
   else if (state.tab === 'users') refs.view.append(usersView());
   else if (state.tab === 'messages') refs.view.append(messagesView());
+  else if (state.tab === 'orders') refs.view.append(ordersView());
   else if (state.tab === 'send') refs.view.append(sendView());
 }
 
@@ -777,6 +832,180 @@ async function toggleMessageRead(msg) {
       renderChips();
       renderMessagesList();
     }
+  }
+}
+
+/* ---------- Orders view ---------- */
+function ordersView() {
+  refs.ordersList = h('div', { class: 'stack', id: 'orders-list' });
+  const view = h('div', { class: 'view' },
+    h('div', { class: 'view-head' },
+      h('div', {},
+        h('h1', { class: 'view-title', text: 'Buyurtmalar' }),
+        h('p', { class: 'view-sub', text: "Foydalanuvchilar so'ragan bot va saytlar" }),
+      ),
+    ),
+    refs.ordersList,
+  );
+  renderOrdersList();
+  return view;
+}
+
+function orderDraft(o) {
+  const drafts = state.orders.drafts;
+  if (!drafts.has(o.id)) {
+    drafts.set(o.id, {
+      status: o.status,
+      price: String(o.price ?? 0),
+      isPaid: !!o.isPaid,
+      resultText: o.resultText ?? '',
+    });
+  }
+  return drafts.get(o.id);
+}
+
+function renderOrdersList() {
+  const m = state.orders;
+  if (!refs.ordersList) return;
+  refs.ordersList.replaceChildren();
+
+  if (m.loading && !m.items.length) {
+    refs.ordersList.append(skeletonList('sk-msg', 4));
+    return;
+  }
+  if (m.error) {
+    refs.ordersList.append(errorBox(m.error, () => loadOrders({ reset: true })));
+    return;
+  }
+  if (!m.items.length) {
+    refs.ordersList.append(m.loaded
+      ? emptyBox('clipboard', 'Hali buyurtma kelmagan', "Foydalanuvchi botga «menga bot yoki sayt kerak» deb yozganda, buyurtma shu yerda paydo bo'ladi.")
+      : skeletonList('sk-msg', 4));
+    return;
+  }
+
+  const cards = m.items.map((o) => {
+    const pending = m.pending.has(o.id);
+    const draft = orderDraft(o);
+    const [tone, label] = ORDER_STATUS[o.status] ?? ['', o.status || '—'];
+    const who = fullName(o.firstName, o.lastName, o.username);
+    const meta = [o.username ? `@${o.username}` : null, `ID ${o.tgId}`].filter(Boolean).join(' · ');
+
+    const statusSelect = h('select', {
+      class: 'select', 'aria-label': `#${o.id} holati`,
+      on: { change: (e) => { draft.status = e.target.value; } },
+    }, Object.entries(ORDER_STATUS).map(([value, [, text]]) => h('option', { value, selected: draft.status === value }, text)));
+    statusSelect.value = draft.status;
+
+    return h('article', { class: `msg-card${o.status === 'new' ? ' unread' : ''}` },
+      h('div', { class: 'msg-head' },
+        avatar(o.firstName, o.lastName, o.username, o.tgId),
+        h('div', { class: 'msg-who' },
+          h('span', { class: 'msg-name', text: who }),
+          h('span', { class: 'msg-meta', text: `${meta} · #${o.id}` }),
+        ),
+        h('time', { class: 'msg-time', datetime: o.createdAt ?? undefined, text: fmtDateTime(o.createdAt) }),
+      ),
+      h('p', { class: 'msg-text', text: o.text }),
+      h('div', { class: 'msg-foot' },
+        h('span', { class: `pill ${tone}`.trim(), text: label }),
+        o.isPaid ? h('span', { class: 'pill ok', text: "To'langan" }) : null,
+      ),
+      h('div', { class: 'order-form' },
+        h('div', { class: 'order-row' },
+          h('label', { class: 'order-field' },
+            h('span', { class: 'field-label', text: 'Holat' }),
+            statusSelect,
+          ),
+          h('label', { class: 'order-field' },
+            h('span', { class: 'field-label', text: "Narx (so'm)" }),
+            h('input', {
+              class: 'input', type: 'number', min: '0', step: '1000', inputmode: 'numeric',
+              value: draft.price,
+              on: { input: (e) => { draft.price = e.target.value; } },
+            }),
+          ),
+        ),
+        h('label', { class: 'check-row' },
+          h('input', {
+            type: 'checkbox', checked: draft.isPaid,
+            on: { change: (e) => { draft.isPaid = e.target.checked; } },
+          }),
+          "To'lov qabul qilindi",
+        ),
+        h('label', { class: 'order-field' },
+          h('span', { class: 'field-label', text: 'Natija (foydalanuvchiga yuboriladi)' }),
+          h('textarea', {
+            class: 'textarea', rows: '2', maxlength: '2000',
+            placeholder: 'Havola yoki izoh, masalan: tayyor bot manzili',
+            on: { input: (e) => { draft.resultText = e.target.value; } },
+          }, draft.resultText),
+        ),
+        h('div', { class: 'order-actions' },
+          h('button', {
+            class: 'btn btn-primary', type: 'button', disabled: pending,
+            on: { click: () => saveOrder(o) },
+          }, pending
+            ? [h('span', { class: 'spinner', 'aria-hidden': 'true' }), 'Saqlanmoqda…']
+            : [icon('check', 'icon icon-sm'), 'Saqlash']),
+        ),
+      ),
+    );
+  });
+
+  refs.ordersList.append(h('div', { class: 'stack' }, cards));
+
+  if (m.hasMore) {
+    refs.ordersList.append(h('div', { class: 'list-foot' },
+      h('button', {
+        class: 'btn btn-ghost', type: 'button', disabled: m.loadingMore,
+        on: { click: () => loadOrders({ reset: false }) },
+      }, m.loadingMore ? [h('span', { class: 'spinner', 'aria-hidden': 'true' }), 'Yuklanmoqda…'] : "Ko'proq yuklash"),
+    ));
+  }
+}
+
+async function saveOrder(o) {
+  const m = state.orders;
+  if (m.pending.has(o.id)) return;
+  const draft = orderDraft(o);
+  const price = Number(draft.price);
+  if (!Number.isInteger(price) || price < 0) {
+    showToast("Narxni butun son qilib kiriting");
+    return;
+  }
+  const prevStatus = o.status;
+  m.pending.add(o.id);
+  renderOrdersList();
+  try {
+    const result = await callEndpoint('adminOrderUpdate', {
+      id: o.id,
+      status: draft.status,
+      price,
+      isPaid: draft.isPaid,
+      resultText: draft.resultText,
+    });
+    if (result?.order) Object.assign(o, result.order);
+    m.drafts.delete(o.id);
+    haptic('success');
+    const statusChanged = draft.status !== prevStatus;
+    if (statusChanged && result?.notified === false) {
+      showToast("Saqlandi, lekin foydalanuvchiga xabar yuborilmadi");
+    } else if (statusChanged) {
+      showToast("Saqlandi va foydalanuvchiga xabar yuborildi");
+    } else {
+      showToast('Buyurtma saqlandi');
+    }
+    loadStats();
+  } catch (err) {
+    const info = errorInfo(err);
+    if (info.forbidden) state.forbidden = info.desc || "Bu bo'lim faqat admin uchun.";
+    showToast(info.forbidden ? state.forbidden : humanError(err));
+  } finally {
+    m.pending.delete(o.id);
+    renderNav();
+    if (state.forbidden) renderView();
+    else if (refs.ordersList) renderOrdersList();
   }
 }
 

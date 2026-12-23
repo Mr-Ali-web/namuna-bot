@@ -2,7 +2,7 @@ import { db, EndpointError } from 'sdk';
 import { and, eq, gte, desc } from 'sdk/db';
 import { ADMIN_ID } from './config.js';
 import { startOfTashkentDay, toIso } from './format.js';
-import { users, messages, broadcasts } from '../schema.js';
+import { users, messages, broadcasts, orders } from '../schema.js';
 
 export function isAdmin(userId) {
   return Number(userId) === ADMIN_ID;
@@ -34,13 +34,15 @@ export async function getStats() {
   const dayStart = startOfTashkentDay(now.getTime());
   const weekAgo = new Date(now.getTime() - 7 * 86400 * 1000);
 
-  const [total, today, active7d, blocked, msgTotal, unread] = await Promise.all([
+  const [total, today, active7d, blocked, msgTotal, unread, orderTotal, orderNew] = await Promise.all([
     db.$count(users),
     db.$count(users, gte(users.joinedAt, dayStart)),
     db.$count(users, and(gte(users.lastSeenAt, weekAgo), eq(users.isBlocked, false))),
     db.$count(users, eq(users.isBlocked, true)),
     db.$count(messages),
     db.$count(messages, eq(messages.isRead, false)),
+    db.$count(orders),
+    db.$count(orders, eq(orders.status, 'new')),
   ]);
 
   const last = await db.select().from(broadcasts).orderBy(desc(broadcasts.id)).limit(1).get();
@@ -48,6 +50,7 @@ export async function getStats() {
   return {
     users: { total, today, active7d, blocked },
     messages: { total: msgTotal, unread },
+    orders: { total: orderTotal, new: orderNew },
     broadcast: last ? {
       id: last.id,
       text: last.text,
@@ -71,6 +74,7 @@ export function statsText(stats) {
     `🔥 Faollar (7 kun): <b>${stats.users.active7d}</b>`,
     `🚫 Bloklaganlar: <b>${stats.users.blocked}</b>`,
     `✉️ Xabarlar: <b>${stats.messages.total}</b> (yangi: ${stats.messages.unread})`,
+    `🛒 Buyurtmalar: <b>${stats.orders.total}</b> (yangi: ${stats.orders.new})`,
   ];
   if (stats.broadcast) lines.push('', broadcastStatusText(stats.broadcast));
   return lines.join('\n');

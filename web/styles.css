@@ -282,6 +282,28 @@ html.dark .av-5 { background: rgba(34, 211, 238, .18); color: #a5f3fc; }
 .msg-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .msg-foot .pill { height: 22px; }
 
+/* ---------- Orders ---------- */
+.order-form {
+  display: grid; gap: 10px; padding-top: 10px;
+  border-top: 1px dashed var(--line);
+}
+.order-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.order-field { display: grid; gap: 5px; min-width: 0; }
+.input, .select {
+  width: 100%; min-height: 40px; padding: 8px 12px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--soft); outline: none; font-size: 14px;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.input:focus, .select:focus {
+  border-color: var(--link);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--link) 20%, transparent);
+  background: var(--card);
+}
+.check-row { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
+.check-row input { width: 18px; height: 18px; accent-color: var(--accent); }
+.order-form .textarea { min-height: 70px; font-size: 14px; }
+.order-actions { display: flex; justify-content: flex-end; }
+
 /* ---------- Buttons ---------- */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;

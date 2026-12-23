@@ -59,6 +59,11 @@ import { table, integer, text, eq, sql } from 'sdk/db'   // named imports
 import db, { sql } from 'sdk/db'                          // or namespace + names
 ```
 
+> In this project's plain Node server, `sdk` and `sdk/db` resolve through the
+> local package in `server/sdk-package/`. Its `db.js` re-exports both the named
+> functions and the default `db` from `server/db.js`, so the imports above work
+> there too.
+
 Import your own modules by relative path with the `.js` extension — from a
 handler, `from '../schema.js'`, `from '../lib/cart.js'`.
 

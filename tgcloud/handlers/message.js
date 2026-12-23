@@ -1,6 +1,7 @@
 import { api } from 'sdk';
 import { BOT_NAME } from '../lib/config.js';
 import { touchUser, getUser, recordFeedback, provisionalUser } from '../lib/users.js';
+import { createOrder } from '../lib/orders.js';
 import { isAdmin, getStats, statsText } from '../lib/admin.js';
 import { mainMenu, adminMenu } from '../lib/keyboards.js';
 import { startBroadcast } from '../lib/broadcast.js';
@@ -81,5 +82,6 @@ export default async function (message) {
   }
 
   await recordFeedback(from.id, text);
-  await reply(chatId, T.feedbackSaved, { reply_markup: mainMenu(false) });
+  const order = await createOrder(from, text);
+  await reply(chatId, T.orderAccepted(order.id), { reply_markup: mainMenu(false) });
 }

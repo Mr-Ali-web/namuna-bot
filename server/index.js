@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ensureSchema, rawQuery } from './db.js';
 import { EndpointError } from './sdk.js';
 import { extractInitData, verifyInitData } from './init-data.js';
-import { users, messages, broadcasts } from '../tgcloud/schema.js';
+import { users, messages, broadcasts, orders } from '../tgcloud/schema.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WEB_DIR = path.join(ROOT, 'web');
@@ -230,7 +230,7 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-await ensureSchema([users, messages, broadcasts]);
+await ensureSchema([users, messages, broadcasts, orders]);
 
 const port = Number(process.env.PORT) || 3000;
 server.listen(port, '0.0.0.0', () => {
