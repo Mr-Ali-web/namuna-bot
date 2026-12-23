@@ -39,6 +39,7 @@ export const __control = {
     this.apiHandlers = {};
     this.enqueued = [];
     this.enqueueError = null;
+    this.fetchHandler = null;
   },
 };
 
@@ -51,6 +52,11 @@ export const api = new Proxy({}, {
     };
   },
 });
+
+export const fetch = async (...args) => {
+  if (!__control.fetchHandler) throw new Error('fetch stub: fetchHandler o\'rnatilmagan');
+  return __control.fetchHandler(...args);
+};
 
 export const tasks = {
   async enqueue(name, input = {}, options = {}) {

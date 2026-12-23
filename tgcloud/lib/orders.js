@@ -1,4 +1,4 @@
-import { api, db } from 'sdk';
+import { api, db, tasks } from 'sdk';
 import { ADMIN_ID, ADMIN_APP_URL } from './config.js';
 import { esc, fullName } from './format.js';
 import { orders } from '../schema.js';
@@ -50,6 +50,22 @@ async function notifyAdmin(order, from) {
   }
 }
 
+export const ANALYZE_ORDER_TASK = 'analyzeOrder';
+
+export function parseOrderAi(o) {
+  let analysis = null;
+  if (o?.aiAnalysis) {
+    try { analysis = JSON.parse(o.aiAnalysis); } catch { analysis = null; }
+  }
+  return {
+    status: o?.aiStatus ?? 'idle',
+    analysis,
+    estimateSom: o?.aiEstimate ?? null,
+    model: o?.aiModel ?? null,
+    error: o?.aiError ?? null,
+  };
+}
+
 export async function createOrder(from, text) {
   const now = new Date();
   const order = await db.insert(orders).values({
@@ -63,6 +79,11 @@ export async function createOrder(from, text) {
     updatedAt: now,
   }).returning().get();
   await notifyAdmin(order, from);
+  try {
+    await tasks.enqueue(ANALYZE_ORDER_TASK, { id: order.id });
+  } catch (e) {
+    console.error('order analysis enqueue failed', order.id, e?.type ?? e?.message);
+  }
   return order;
 }
 

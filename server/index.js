@@ -231,6 +231,16 @@ const server = http.createServer(async (req, res) => {
 });
 
 await ensureSchema([users, messages, broadcasts, orders]);
+for (const [column, type] of [
+  ['ai_status', "TEXT NOT NULL DEFAULT 'idle'"],
+  ['ai_analysis', 'TEXT'],
+  ['ai_estimate', 'INTEGER'],
+  ['ai_error', 'TEXT'],
+  ['ai_model', 'TEXT'],
+  ['ai_at', 'TIMESTAMP'],
+]) {
+  await rawQuery(`ALTER TABLE "orders" ADD COLUMN IF NOT EXISTS "${column}" ${type}`);
+}
 
 const port = Number(process.env.PORT) || 3000;
 server.listen(port, '0.0.0.0', () => {

@@ -851,6 +851,41 @@ function ordersView() {
   return view;
 }
 
+function aiBox(o) {
+  const ai = o.ai ?? { status: 'idle', analysis: null, error: null };
+  if (ai.status === 'working') {
+    return h('div', { class: 'ai-box' },
+      h('div', { class: 'ai-head' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), h('span', { class: 'ai-title', text: 'AI tahlil qilmoqda…' })),
+    );
+  }
+  if (ai.status === 'failed') {
+    return h('div', { class: 'ai-box ai-box-error' },
+      h('div', { class: 'ai-head' }, icon('alert', 'icon icon-sm'), h('span', { class: 'ai-title', text: 'AI tahlil xatosi' })),
+      h('p', { class: 'ai-text', text: ai.error || "Noma'lum xato" }),
+    );
+  }
+  if (ai.status !== 'done' || !ai.analysis) {
+    return h('div', { class: 'ai-box' },
+      h('div', { class: 'ai-head' }, h('span', { class: 'ai-title', text: 'AI tahlili kutilmoqda' })),
+    );
+  }
+  const a = ai.analysis;
+  const kindLabel = a.kind === 'bot' ? 'Bot' : a.kind === 'sayt' ? 'Sayt' : 'Boshqa';
+  const estimate = Number(a.estimateSom || ai.estimateSom || 0);
+  return h('div', { class: 'ai-box' },
+    h('div', { class: 'ai-head' },
+      h('span', { class: 'ai-title', text: `AI tahlili · ${kindLabel} · ${a.title}` }),
+      estimate > 0 ? h('span', { class: 'pill', text: `~${estimate.toLocaleString('en-US').replaceAll(',', ' ')} so'm` }) : null,
+    ),
+    a.summary ? h('p', { class: 'ai-text', text: a.summary }) : null,
+    a.features?.length
+      ? h('ul', { class: 'ai-list' }, a.features.map((f) => h('li', { text: f })))
+      : null,
+    a.plan ? h('p', { class: 'ai-text ai-plan', text: a.plan }) : null,
+    a.reply ? h('p', { class: 'ai-text ai-reply', text: `Javob: ${a.reply}` }) : null,
+  );
+}
+
 function orderDraft(o) {
   const drafts = state.orders.drafts;
   if (!drafts.has(o.id)) {
@@ -911,6 +946,7 @@ function renderOrdersList() {
         h('span', { class: `pill ${tone}`.trim(), text: label }),
         o.isPaid ? h('span', { class: 'pill ok', text: "To'langan" }) : null,
       ),
+      aiBox(o),
       h('div', { class: 'order-form' },
         h('div', { class: 'order-row' },
           h('label', { class: 'order-field' },

@@ -283,6 +283,17 @@ html.dark .av-5 { background: rgba(34, 211, 238, .18); color: #a5f3fc; }
 .msg-foot .pill { height: 22px; }
 
 /* ---------- Orders ---------- */
+.ai-box {
+  display: grid; gap: 6px; padding: 10px 12px; border-radius: 10px;
+  background: var(--soft); border: 1px solid var(--line);
+}
+.ai-box-error { border-color: var(--danger, #b42318); }
+.ai-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.ai-title { font-size: 13px; font-weight: 600; }
+.ai-text { margin: 0; font-size: 13px; line-height: 1.45; white-space: pre-line; color: var(--muted); }
+.ai-plan { color: var(--ink); }
+.ai-reply { font-style: italic; }
+.ai-list { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.45; color: var(--muted); }
 .order-form {
   display: grid; gap: 10px; padding-top: 10px;
   border-top: 1px dashed var(--line);

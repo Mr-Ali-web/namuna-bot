@@ -6,6 +6,7 @@ import {
   MAX_PRICE,
   MAX_RESULT_TEXT,
   notifyOrderStatus,
+  parseOrderAi,
 } from '../lib/orders.js';
 import { toIso } from '../lib/format.js';
 import { orders } from '../schema.js';
@@ -19,6 +20,7 @@ function publicOrder(o) {
     price: o.price ?? 0,
     isPaid: !!o.isPaid,
     resultText: o.resultText ?? null,
+    ai: parseOrderAi(o),
     createdAt: toIso(o.createdAt),
     updatedAt: toIso(o.updatedAt),
   };

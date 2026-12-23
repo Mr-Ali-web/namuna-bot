@@ -23,6 +23,7 @@ const { esc, startOfTashkentDay, fullName } = await import(mod('tgcloud/lib/form
 const messageHandler = (await import(mod('tgcloud/handlers/message.js'))).default;
 const callbackHandler = (await import(mod('tgcloud/handlers/callback_query.js'))).default;
 const broadcastTask = (await import(mod('tgcloud/tasks/broadcast.js'))).default;
+const analyzeOrderTask = (await import(mod('tgcloud/tasks/analyzeOrder.js'))).default;
 const adminStats = (await import(mod('tgcloud/endpoints/adminStats.js'))).default;
 const adminUsers = (await import(mod('tgcloud/endpoints/adminUsers.js'))).default;
 const adminMessages = (await import(mod('tgcloud/endpoints/adminMessages.js'))).default;
@@ -538,6 +539,113 @@ await test('adminOrderUpdate: narx, to\'lov, natija va foydalanuvchiga xabar', a
   assert.equal(rejected.notified, true);
   assert.match(calls[2].params.text, /rad etildi/);
   assert.match(calls[2].params.text, /Narx kelishilmadi/);
+});
+
+await test('yangi buyurtma AI tahliliga yuboriladi va natija saqlanadi', async () => {
+  fresh();
+  const calls = collector();
+  const from = await register(601, { first_name: 'Sardor' });
+  await messageHandler(msgOf(from, 'Menga do\'kon uchun bot kerak'));
+  assert.deepEqual(sdk.__control.enqueued, [{ name: 'analyzeOrder', input: { id: 1 }, options: {} }]);
+  const callsBeforeAnalysis = calls.length;
+
+  const prevKey = process.env.OPENAI_API_KEY;
+  process.env.OPENAI_API_KEY = 'test-key';
+  let seenUrl;
+  let seenBody;
+  sdk.__control.fetchHandler = async (url, init) => {
+    seenUrl = url;
+    seenBody = JSON.parse(init.body);
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        model: 'gpt-4o-mini-2024-07-18',
+        choices: [{ message: { content: JSON.stringify({
+          kind: 'bot',
+          title: 'Do\'kon boti',
+          summary: 'Katalog va savatcha',
+          features: ['Katalog', 'Savat'],
+          estimateSom: 450000,
+          plan: '1) Katalog 2) Savat',
+          reply: 'Tushundim.',
+        }) } }],
+      }),
+    };
+  };
+  try {
+    await analyzeOrderTask({ id: 1 });
+    assert.equal(seenUrl, 'https://api.openai.com/v1/chat/completions');
+    assert.equal(seenBody.model, 'gpt-4o-mini');
+    assert.equal(seenBody.response_format.type, 'json_object');
+    assert.ok(seenBody.messages[1].content.includes('do\'kon uchun bot kerak'));
+  } finally {
+    if (prevKey === undefined) delete process.env.OPENAI_API_KEY;
+    else process.env.OPENAI_API_KEY = prevKey;
+    sdk.__control.fetchHandler = null;
+  }
+
+  const [o] = (await adminOrders({}, adminCtx)).orders;
+  assert.equal(o.ai.status, 'done');
+  assert.equal(o.ai.model, 'gpt-4o-mini-2024-07-18');
+  assert.equal(o.ai.estimateSom, 450000);
+  assert.equal(o.ai.analysis.kind, 'bot');
+  assert.equal(o.ai.analysis.title, 'Do\'kon boti');
+  assert.deepEqual(o.ai.analysis.features, ['Katalog', 'Savat']);
+  assert.equal(calls.length, callsBeforeAnalysis, 'tahlil foydalanuvchiga xabar yubormaydi');
+});
+
+await test('analyzeOrder: kalitsiz, HTTP xato va takroriy ishlash holatlari', async () => {
+  fresh();
+  collector();
+  const from = await register(611);
+  await messageHandler(msgOf(from, 'bot kerak'));
+  const prevKey = process.env.OPENAI_API_KEY;
+  let fetchCalls = 0;
+  sdk.__control.fetchHandler = async () => { fetchCalls++; throw new Error('network down'); };
+  try {
+    delete process.env.OPENAI_API_KEY;
+    await analyzeOrderTask({ id: 1 });
+    let [o] = (await adminOrders({}, adminCtx)).orders;
+    assert.equal(o.ai.status, 'failed');
+    assert.match(o.ai.error, /OPENAI_API_KEY/);
+    assert.equal(fetchCalls, 0);
+
+    process.env.OPENAI_API_KEY = 'test-key';
+    await analyzeOrderTask({ id: 1 });
+    [o] = (await adminOrders({}, adminCtx)).orders;
+    assert.equal(o.ai.status, 'failed');
+    assert.match(o.ai.error, /network down/);
+    assert.equal(fetchCalls, 1);
+
+    sdk.__control.fetchHandler = async () => ({
+      ok: false, status: 429, json: async () => ({ error: { message: 'Rate limit reached' } }),
+    });
+    await analyzeOrderTask({ id: 1 });
+    [o] = (await adminOrders({}, adminCtx)).orders;
+    assert.match(o.ai.error, /OpenAI 429: Rate limit reached/);
+
+    let okCalls = 0;
+    sdk.__control.fetchHandler = async () => {
+      okCalls++;
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ choices: [{ message: { content: '{"kind":"sayt","title":"X","summary":"Y","features":[],"estimateSom":200000,"plan":"p","reply":"r"}' } }] }),
+      };
+    };
+    await analyzeOrderTask({ id: 1 });
+    [o] = (await adminOrders({}, adminCtx)).orders;
+    assert.equal(o.ai.status, 'done');
+    assert.equal(o.ai.estimateSom, 200000);
+
+    await analyzeOrderTask({ id: 1 });
+    assert.equal(okCalls, 1, 'tayyor tahlil qayta yuborilmaydi');
+  } finally {
+    if (prevKey === undefined) delete process.env.OPENAI_API_KEY;
+    else process.env.OPENAI_API_KEY = prevKey;
+    sdk.__control.fetchHandler = null;
+  }
 });
 
 await test('adminBroadcast: bo\'sh/uzun matn rad etiladi, navbat xatosi statusni failed qiladi', async () => {

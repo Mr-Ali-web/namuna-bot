@@ -72,11 +72,73 @@ let broadcasts = [{
 
 let nextOrderId = 1;
 const orderSamples = [
-  { text: "Menga do'kon uchun bot kerak: mahsulotlar katalogi, savatcha va Click orqali to'lov bo'lsin.", status: 'new', price: 0, isPaid: false, resultText: null },
-  { text: 'Kafe uchun menyu va buyurtma qabul qiladigan bot kerak.', status: 'in_review', price: 0, isPaid: false, resultText: null },
-  { text: "Frilanserlar uchun portfoliosi va buyurtma formasi bo'lgan bir sahifali sayt kerak.", status: 'ready', price: 350000, isPaid: false, resultText: 'Namuna: https://demo.example/portfolio' },
-  { text: "Kurs markazi uchun ro'yxatdan o'tish boti kerak.", status: 'published', price: 500000, isPaid: true, resultText: 'Ishga tushdi: @kurs_demo_bot' },
-  { text: 'Oddiy sayt kerak edi.', status: 'rejected', price: 0, isPaid: false, resultText: "So'rov yetarli emas, aniqlashtirib qayta yozing." },
+  {
+    text: "Menga do'kon uchun bot kerak: mahsulotlar katalogi, savatcha va Click orqali to'lov bo'lsin.",
+    status: 'new', price: 0, isPaid: false, resultText: null,
+    ai: { status: 'working', analysis: null, estimateSom: null, model: null, error: null },
+  },
+  {
+    text: 'Kafe uchun menyu va buyurtma qabul qiladigan bot kerak.',
+    status: 'in_review', price: 0, isPaid: false, resultText: null,
+    ai: {
+      status: 'done',
+      model: 'gpt-4o-mini',
+      estimateSom: 400000,
+      error: null,
+      analysis: {
+        kind: 'bot',
+        title: 'Kafe menyu boti',
+        summary: "Kafe menyusini ko'rsatadigan va buyurtmalarni qabul qilib, adminga yuboradigan Telegram bot.",
+        features: ['Menyu bo\'limlari', 'Buyurtmani adminga yuborish', 'Ish vaqti va manzil'],
+        estimateSom: 400000,
+        plan: '1) Menyu tuzilmasi 2) Buyurtma formasi 3) Admin xabarnomasi',
+        reply: 'Tushundim: menyu va buyurtma qabul qiladigan bot. Buyurtmadan keyin yangi menyu qo\'shish kerakmi?',
+      },
+    },
+  },
+  {
+    text: "Frilanserlar uchun portfoliosi va buyurtma formasi bo'lgan bir sahifali sayt kerak.",
+    status: 'ready', price: 350000, isPaid: false, resultText: 'Namuna: https://demo.example/portfolio',
+    ai: {
+      status: 'done',
+      model: 'gpt-4o-mini',
+      estimateSom: 350000,
+      error: null,
+      analysis: {
+        kind: 'sayt',
+        title: 'Frilanser portfoliosi',
+        summary: 'Bir sahifali portfolio: ishlar, narxlar va buyurtma formasi.',
+        features: ['Ishlar galereyasi', 'Buyurtma formasi', 'Telegram orqali xabar'],
+        estimateSom: 350000,
+        plan: '1) Sahifa dizayni 2) Forma 3) Telegramga yuborish',
+        reply: 'Tushundim: bir sahifali portfolio. Formaga telefon maydoni kerakmi?',
+      },
+    },
+  },
+  {
+    text: "Kurs markazi uchun ro'yxatdan o'tish boti kerak.",
+    status: 'published', price: 500000, isPaid: true, resultText: 'Ishga tushdi: @kurs_demo_bot',
+    ai: {
+      status: 'done',
+      model: 'gpt-4o-mini',
+      estimateSom: 500000,
+      error: null,
+      analysis: {
+        kind: 'bot',
+        title: "Kursga ro'yxatdan o'tish boti",
+        summary: "Kurslar ro'yxati, ariza qoldirish va admin panel.",
+        features: ["Kurslar ro'yxati", 'Ariza formasi', "To'lov eslatmasi"],
+        estimateSom: 500000,
+        plan: "1) Kurslar 2) Ariza 3) Admin panel",
+        reply: "Tushundim: ro'yxatdan o'tish boti.",
+      },
+    },
+  },
+  {
+    text: 'Oddiy sayt kerak edi.',
+    status: 'rejected', price: 0, isPaid: false, resultText: "So'rov yetarli emas, aniqlashtirib qayta yozing.",
+    ai: { status: 'failed', analysis: null, estimateSom: null, model: null, error: "OpenAI 429: Rate limit" },
+  },
 ];
 const orders = orderSamples.map((o, i) => {
   const u = users[(i * 3) % 9];

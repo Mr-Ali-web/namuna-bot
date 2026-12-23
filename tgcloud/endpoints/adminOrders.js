@@ -1,7 +1,7 @@
 import { db } from 'sdk';
 import { and, desc, eq, inArray, lt } from 'sdk/db';
 import { assertAdmin } from '../lib/admin.js';
-import { ORDER_STATUSES } from '../lib/orders.js';
+import { ORDER_STATUSES, parseOrderAi } from '../lib/orders.js';
 import { toIso } from '../lib/format.js';
 import { users, orders } from '../schema.js';
 
@@ -56,6 +56,7 @@ export default async function (input, ctx) {
         price: o.price ?? 0,
         isPaid: !!o.isPaid,
         resultText: o.resultText ?? null,
+        ai: parseOrderAi(o),
         createdAt: toIso(o.createdAt),
         updatedAt: toIso(o.updatedAt),
       };

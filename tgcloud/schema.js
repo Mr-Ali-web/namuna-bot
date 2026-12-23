@@ -38,6 +38,13 @@ export const orders = table('orders', {
   price: integer('price').notNull().default(0),
   isPaid: boolean('is_paid').notNull().default(false),
   resultText: text('result_text'),
+  // AI tahlili: 'idle' -> 'working' -> 'done' | 'failed'.
+  aiStatus: text('ai_status').notNull().default('idle'),
+  aiAnalysis: text('ai_analysis'),
+  aiEstimate: integer('ai_estimate'),
+  aiError: text('ai_error'),
+  aiModel: text('ai_model'),
+  aiAt: integer('ai_at', { mode: 'timestamp' }),
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull().default(sql`(unixepoch())`),
   updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull().default(sql`(unixepoch())`),
 }, (t) => ({

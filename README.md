@@ -19,6 +19,7 @@ ketadi. Panelda yana foydalanuvchilar ro'yxati, xabarlar, statistika va ommaviy 
 | `tgcloud/handlers/callback_query.js` | Inline tugmalar (`help`, `profile`, `admin:stats`) |
 | `tgcloud/endpoints/` | Admin panel API: `adminStats`, `adminUsers`, `adminMessages`, `adminMessageUpdate`, `adminBroadcast`, `adminOrders`, `adminOrderUpdate` |
 | `tgcloud/tasks/broadcast.js` | Ommaviy xabarni 25 talik partiyalab yuborish (429/403 holatlarini hisobga oladi) |
+| `tgcloud/tasks/analyzeOrder.js` | Yangi buyurtmani OpenAI orqali tahlil qilib, reja va taxminiy narxni saqlaydi (`OPENAI_API_KEY`, ixtiyoriy `OPENAI_MODEL`) |
 | `tgcloud/lib/` | Umumiy modullar: admin tekshiruvi, buyurtmalar (`orders.js`), formatlash, klaviaturalar, matnlar |
 | `web/` | Admin Mini App (statik HTML/CSS/JS, build talab qilmaydi) |
 | `tests/` | Testlar (`tests/run.mjs`), dizayn uchun mahalliy preview serveri va SDK stub |
