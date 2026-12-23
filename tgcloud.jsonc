@@ -1,0 +1,7 @@
+{
+  // Admin panel (Mini App) — build talab qilmaydigan oddiy HTML/CSS/JS.
+  "static": {
+    "source": "web"
+  },
+  "$schema": "./node_modules/@tgcloud/cli/schema/tgcloud.json"
+}
