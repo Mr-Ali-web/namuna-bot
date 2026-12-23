@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Namuna bot — Telegram bot with an admin Mini App panel",
   "scripts": {
-    "start": "node --import ./server/register.js server/index.js",
+    "start": "node server/index.js",
     "test": "node tests/run.mjs",
     "preview:admin": "node tests/preview-server.mjs",
     "deploy": "npx tgcloud push"
@@ -14,6 +14,7 @@
     "@tgcloud/cli": "^0.3.0"
   },
   "dependencies": {
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "sdk": "file:server/sdk-package"
   }
 }

@@ -18,7 +18,7 @@ registerHooks({
 const dbStub = await import(mod('tests/sdk-stub/db.js'));
 const sdk = await import(mod('tests/sdk-stub/sdk.js'));
 const schema = await import(mod('tgcloud/schema.js'));
-const { ADMIN_ID } = await import(mod('tgcloud/lib/config.js'));
+const { ADMIN_ID, ADMIN_APP_URL } = await import(mod('tgcloud/lib/config.js'));
 const { esc, startOfTashkentDay, fullName } = await import(mod('tgcloud/lib/format.js'));
 const messageHandler = (await import(mod('tgcloud/handlers/message.js'))).default;
 const callbackHandler = (await import(mod('tgcloud/handlers/callback_query.js'))).default;
@@ -241,8 +241,15 @@ await test('admin /admin buyrug\'i panel haqida gapiradi', async () => {
   await messageHandler(msgOf(admin, '/admin'));
   const sent = replies(calls)[0];
   assert.match(sent.text, /Admin panel/);
-  const buttons = sent.reply_markup.inline_keyboard.flat().map((b) => b.callback_data);
-  assert.deepEqual(buttons, ['admin:stats']);
+  const buttons = sent.reply_markup.inline_keyboard.flat();
+  assert.deepEqual(buttons.filter((b) => b.callback_data).map((b) => b.callback_data), ['admin:stats']);
+  const appButtons = buttons.filter((b) => b.web_app);
+  if (ADMIN_APP_URL) {
+    assert.equal(appButtons.length, 1);
+    assert.equal(appButtons[0].web_app.url, ADMIN_APP_URL);
+  } else {
+    assert.equal(appButtons.length, 0);
+  }
 });
 
 await test('admin /xabar bo\'sh matn va 4096+ belgini rad etadi', async () => {
