@@ -590,5 +590,30 @@ await test('format: esc, fullName, Toshkent kuni boshi', async () => {
   assert.equal(startOfTashkentDay(Date.parse('2026-12-23T19:00:00Z')).toISOString(), '2026-12-23T19:00:00.000Z');
 });
 
+const initDataMod = await import(mod('server/init-data.js'));
+await test('initData: imzo tekshiruvi va TMA sarlavhasi', async () => {
+  const crypto = await import('node:crypto');
+  const token = '123456:TEST-TOKEN';
+  const params = {
+    auth_date: '1766500000',
+    query_id: 'AAA',
+    user: JSON.stringify({ id: ADMIN_ID, first_name: 'Ali' }),
+  };
+  const dcs = Object.keys(params).sort().map((k) => `${k}=${params[k]}`).join('\n');
+  const secret = crypto.createHmac('sha256', 'WebAppData').update(token).digest();
+  const hash = crypto.createHmac('sha256', secret).update(dcs).digest('hex');
+  const raw = new URLSearchParams({ ...params, hash }).toString();
+  const verified = initDataMod.verifyInitData(raw, token);
+  assert.equal(verified.user.id, ADMIN_ID);
+  assert.equal(verified.user.first_name, 'Ali');
+  assert.equal(initDataMod.verifyInitData(raw, '999:OTHER'), null);
+  assert.equal(initDataMod.verifyInitData(raw.replace('Ali', 'Vali'), token), null);
+  assert.equal(initDataMod.verifyInitData('user=%7B%7D', token), null);
+  const b64 = Buffer.from(raw).toString('base64');
+  assert.equal(initDataMod.extractInitData({ authorization: `TMA ${b64}` }), raw);
+  assert.equal(initDataMod.extractInitData({ 'x-telegram-init-data': raw }), raw);
+  assert.equal(initDataMod.extractInitData({}), null);
+});
+
 console.log(`\n${passed} passed, ${failures.length} failed`);
 if (failures.length) process.exitCode = 1;

@@ -2,7 +2,7 @@ import { BOT_NAME } from './config.js';
 import { esc, displayDate, fullName } from './format.js';
 
 export function welcome(name) {
-  return `Assalomu alaykum, <b>${esc(name)}</b>! 👋\n\nMen <b>${esc(BOT_NAME)}</b>man — Telegram Serverless'da ishlaydigan namuna bot.\n\nMenga savolingiz yoki taklifingizni yozib yuboring — xabaringiz adminga yetib boradi.`;
+  return `Assalomu alaykum, <b>${esc(name)}</b>! 👋\n\nMen <b>${esc(BOT_NAME)}</b>man — namuna bot.\n\nMenga savolingiz yoki taklifingizni yozib yuboring — xabaringiz adminga yetib boradi.`;
 }
 
 export function help(isAdmin) {
@@ -55,7 +55,7 @@ export function adminPanelMissing() {
   return [
     '🛠 <b>Admin panel</b>',
     '',
-    "Panel manzili hali sozlanmagan. <code>npx tgcloud push</code> chiqargan Mini App URL ini <code>tgcloud/lib/config.js</code> faylidagi <code>ADMIN_APP_URL</code> ga qo'ying va qayta push qiling.",
+    "Panel manzili hali sozlanmagan. Server manzilini (masalan, <code>https://namuna-bot.onrender.com/</code>) <code>tgcloud/lib/config.js</code> faylidagi <code>ADMIN_APP_URL</code> ga qo'ying va qayta joylashtiring.",
     '',
     "Hozircha statistikani /stat buyrug'i orqali ko'rasiz.",
   ].join('\n');

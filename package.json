@@ -3,13 +3,17 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Namuna bot — Telegram Serverless bot with an admin Mini App panel",
+  "description": "Namuna bot — Telegram bot with an admin Mini App panel",
   "scripts": {
+    "start": "node --import ./server/register.js server/index.js",
     "test": "node tests/run.mjs",
     "preview:admin": "node tests/preview-server.mjs",
     "deploy": "npx tgcloud push"
   },
   "devDependencies": {
     "@tgcloud/cli": "^0.3.0"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
   }
 }

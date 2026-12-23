@@ -111,19 +111,52 @@ function avatar(firstName, lastName, username, tgId) {
 }
 
 /* ---------- Telegram / endpoint layer ---------- */
+function encodeInitData(raw) {
+  const bytes = new TextEncoder().encode(raw);
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin);
+}
+
+async function fetchEndpoint(name, input) {
+  const initData = tg?.initData ?? '';
+  if (!initData) {
+    throw { type: 'NO_TELEGRAM', description: "Admin panelni Telegram ichida, botdagi «Admin panelni ochish» tugmasi orqali oching." };
+  }
+  let res;
+  try {
+    res = await fetch(`/api/${encodeURIComponent(name)}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `TMA ${encodeInitData(initData)}`,
+      },
+      body: JSON.stringify(input ?? {}),
+    });
+  } catch (e) {
+    throw { type: 'NETWORK', description: "Server bilan aloqa bo'lmadi. Internetni tekshirib, qayta urinib ko'ring." };
+  }
+  let data = null;
+  try { data = await res.json(); } catch { /* not JSON */ }
+  if (res.ok && data && data.ok !== false) return data && 'result' in data ? data.result : data;
+  if (data && data.ok === false) {
+    throw { type: data.error_type, description: data.description, parameters: data.parameters };
+  }
+  throw { type: 'NETWORK', description: "Server bilan aloqa bo'lmadi. Internetni tekshirib, qayta urinib ko'ring." };
+}
+
 function callEndpoint(name, input = {}) {
-  return new Promise((resolve, reject) => {
-    const sl = tg && tg.Serverless;
-    if (!sl || typeof sl.call !== 'function') {
-      reject({ type: 'NO_TELEGRAM', description: "Admin panelni Telegram ichida, botdagi «Admin panelni ochish» tugmasi orqali oching." });
-      return;
-    }
-    try {
-      sl.call(name, input, (err, result) => (err ? reject(err) : resolve(result)));
-    } catch (e) {
-      reject(e);
-    }
-  });
+  const sl = tg && tg.Serverless;
+  if (sl && typeof sl.call === 'function') {
+    return new Promise((resolve, reject) => {
+      try {
+        sl.call(name, input, (err, result) => (err ? reject(err) : resolve(result)));
+      } catch (e) {
+        reject(e);
+      }
+    });
+  }
+  return fetchEndpoint(name, input);
 }
 
 function errorInfo(err) {
